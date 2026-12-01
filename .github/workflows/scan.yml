@@ -36,7 +36,7 @@ jobs:
           IMAGE: ${{ matrix.image }}
         run: docker pull "ghcr.io/$GITHUB_REPOSITORY_OWNER/$IMAGE:latest"
       - name: All known vulnerabilities (report)
-        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         with:
           image: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}:latest
           fail-build: false
@@ -48,7 +48,7 @@ jobs:
         run: |
           { echo "## Known vulnerabilities in $IMAGE"; echo '```'; cat vulnerabilities.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Fail on fixable high/critical vulnerabilities
-        uses: anchore/scan-action@27805bf3b4e84b4a5c980df22ed233c00390a439 # v7.4.2
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
         with:
           image: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}:latest
           only-fixed: true
