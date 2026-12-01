@@ -49,7 +49,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Lint the Home Assistant App
-        uses: frenck/action-app-linter@d51677290aef26cdfc835271dd3c7343ce502809 # v2.21.2
+        uses: frenck/action-app-linter@479f4f053b96ed00a83ce2c7d8f858e22475aa98 # v2.21.3
         with:
           path: ./${{ matrix.app }}
       - name: App version matches the package version
