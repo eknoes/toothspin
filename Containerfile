@@ -3,7 +3,7 @@
 # and its PipeWire ships the AAC codec iPhones stream. The release is written
 # out in both FROM lines so Dependabot can propose new ones.
 
-FROM docker.io/library/alpine:3.24 AS build
+FROM docker.io/library/alpine:3.25 AS build
 # "server" builds toothspin-standalone (ToothSpin's own Sendspin server),
 # which needs PyAV, numpy and Pillow: about 200 MB more.
 ARG EXTRAS=""
@@ -16,7 +16,7 @@ RUN python3 -m venv /opt/venv \
     && /opt/venv/bin/pip uninstall -y pip \
     && find /opt/venv -name __pycache__ -prune -exec rm -rf {} +
 
-FROM docker.io/library/alpine:3.24
+FROM docker.io/library/alpine:3.25
 # The mode the image starts in: toothspin-standalone is built with
 # MODE=standalone, so it needs no configuration for it.
 ARG MODE=music-assistant
