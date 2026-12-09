@@ -55,3 +55,75 @@ ignore:
       name: python3
     fix-state: unknown
     reason: Only affects tempfile.TemporaryDirectory, which ToothSpin doesn't use.
+
+  # FFmpeg 9.0.2 bundled in the PyAV wheel (av.libs), fixed in FFmpeg 9.1,
+  # which no PyAV release bundles yet. aiosendspin only uses PyAV's FLAC/Opus
+  # codec contexts, AudioResampler and an abuffer -> aresample -> aformat ->
+  # abuffersink graph (aiosendspin push_stream.py/codecs.py): no containers,
+  # muxers, demuxers, protocols or other filters, and no filter commands.
+  # Scoped to 9.0.2: drop these once PyAV bundles FFmpeg >= 9.1.
+  - vulnerability: CVE-2026-135736
+    package:
+      name: ffmpeg
+      version: 9.0.2
+    reason: Only affects the vf_deband filter (runtime command), which aiosendspin never uses.
+  - vulnerability: CVE-2026-135743
+    package:
+      name: ffmpeg
+      version: 9.0.2
+    reason: Only affects the dynaudnorm filter (runtime command), which aiosendspin never uses.
+  - vulnerability: CVE-2026-135742
+    package:
+      name: ffmpeg
+      version: 9.0.2
+    reason: Only affects the zmq/azmq filters, which aiosendspin never uses.
+  - vulnerability: CVE-2026-135739
+    package:
+      name: ffmpeg
+      version: 9.0.2
+    reason: Only affects the vf_scale filter (runtime command), which aiosendspin never uses.
+  - vulnerability: CVE-2026-135737
+    package:
+      name: ffmpeg
+      version: 9.0.2
+    reason: Only affects the tmidequalizer filter, which aiosendspin never uses.
+  - vulnerability: CVE-2026-135738
+    package:
+      name: ffmpeg
+      version: 9.0.2
+    reason: Only affects the vf_signalstats filter, which aiosendspin never uses.
+  - vulnerability: CVE-2026-135740
+    package:
+      name: ffmpeg
+      version: 9.0.2
+    reason: Only affects the vf_readeia608 filter, which aiosendspin never uses.
+  - vulnerability: CVE-2026-135734
+    package:
+      name: ffmpeg
+      version: 9.0.2
+    reason: Only affects the deflicker filter, which aiosendspin never uses.
+  - vulnerability: CVE-2026-135722
+    package:
+      name: ffmpeg
+      version: 9.0.2
+    reason: Only affects the WAV muxer (libavformat), which aiosendspin never uses.
+  - vulnerability: CVE-2026-135709
+    package:
+      name: ffmpeg
+      version: 9.0.2
+    reason: Only affects the Ogg muxer (libavformat), which aiosendspin never uses.
+  - vulnerability: CVE-2026-135725
+    package:
+      name: ffmpeg
+      version: 9.0.2
+    reason: Only affects the RTMP protocol (libavformat), which aiosendspin never uses.
+  - vulnerability: CVE-2026-135706
+    package:
+      name: ffmpeg
+      version: 9.0.2
+    reason: Only affects the libmodplug demuxer (libavformat), which aiosendspin never uses.
+  - vulnerability: CVE-2026-135723
+    package:
+      name: ffmpeg
+      version: 9.0.2
+    reason: Only affects the IMF CPL demuxer (libavformat), which aiosendspin never uses.
