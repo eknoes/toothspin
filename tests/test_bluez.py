@@ -1,3 +1,5 @@
+import asyncio
+
 import pytest
 from dbus_fast import Message, MessageType, Variant
 
@@ -156,6 +158,86 @@ def test_pin_pairing_answers_with_the_pin_only_on_our_adapter() -> None:
         raise AssertionError("PIN request without BT_PIN should need the window")
     except DBusError:
         pass
+
+
+def test_pin_request_without_a_pin_resets_the_adapter(monkeypatch: pytest.MonkeyPatch) -> None:
+    from dbus_fast.errors import DBusError
+
+    from toothspin import bluez
+    from toothspin.bluez import _Agent
+
+    ours = "/org/bluez/hci0/dev_34_39_16_5D_41_B9"
+    others = "/org/bluez/hci1/dev_AA_BB_CC_DD_EE_FF"
+    writes: list[tuple[str, object]] = []
+
+    async def set_property(_bus, _service, _path, _iface, name, value):  # noqa: ANN001
+        writes.append((name, value.value))
+
+    monkeypatch.setattr(bluez.dbus, "set_property", set_property)
+
+    async def scenario() -> None:
+        manager = BluetoothManager(bus=None)  # type: ignore[arg-type]
+        manager._devices[ours] = {"Address": "34:39:16:5D:41:B9", "Connected": True}
+        await manager.open_pairing(60)
+        assert ("Powered", False) not in writes  # a phone is connected: left alone
+        agent = _Agent(manager)
+        # Legacy pairing on our adapter: refused, the adapter reset, the user told.
+        with pytest.raises(DBusError):
+            agent.RequestPinCode.__wrapped__(agent, ours)
+        await asyncio.sleep(0)
+        assert writes[-4:] == [("Powered", False), ("Powered", True),
+                               ("Pairable", True), ("Discoverable", True)]
+        assert "reset" in (manager.pairing_notice or "")
+        # Only once per window: a second PIN request means the reset didn't help.
+        writes.clear()
+        with pytest.raises(DBusError):
+            agent.RequestPinCode.__wrapped__(agent, ours)
+        await asyncio.sleep(0)
+        assert writes == []
+        assert "replug" in (manager.pairing_notice or "")
+        # Other adapters keep answering PIN requests.
+        assert agent.RequestPinCode.__wrapped__(agent, others) == "0000"
+        # Pairing succeeds: the notice goes.
+        manager._on_message(_signal(
+            "PropertiesChanged", "org.freedesktop.DBus.Properties", ours, "sa{sv}as",
+            ["org.bluez.Device1", {"Paired": Variant("b", True)}, []],
+        ))
+        assert manager.pairing_notice is None
+
+    asyncio.run(scenario())
+
+
+def test_pairing_window_resets_the_adapter_only_when_idle(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from toothspin import bluez
+
+    phone = "/org/bluez/hci0/dev_34_39_16_5D_41_B9"
+    writes: list[tuple[str, object]] = []
+
+    async def set_property(_bus, _service, _path, _iface, name, value):  # noqa: ANN001
+        writes.append((name, value.value))
+
+    monkeypatch.setattr(bluez.dbus, "set_property", set_property)
+
+    async def scenario() -> None:
+        manager = BluetoothManager(bus=None)  # type: ignore[arg-type]
+        manager._devices[phone] = {"Address": "34:39:16:5D:41:B9", "Connected": False}
+        await manager.open_pairing(60)
+        assert writes[:2] == [("Powered", False), ("Powered", True)]
+        # Extending an open window doesn't reset again.
+        writes.clear()
+        await manager.open_pairing(60)
+        assert ("Powered", False) not in writes
+        await manager.close_pairing()
+        # A phone is playing: no reset, it would drop the stream.
+        manager._devices[phone]["Connected"] = True
+        writes.clear()
+        await manager.open_pairing(60)
+        assert ("Powered", False) not in writes
+        await manager.close_pairing()
+
+    asyncio.run(scenario())
 
 
 def test_reconnects_once_when_the_phone_plays_but_not_to_us(monkeypatch) -> None:  # noqa: ANN001

@@ -195,6 +195,10 @@ class BluetoothManager:
         self._failures: dict[str, ConnectFailure] = {}
         # Phones unpaired to pair again (repair_device), address -> name.
         self._repairing: dict[str, str] = {}
+        # Shown next to the pairing window, e.g. after an adapter reset.
+        self.pairing_notice: str | None = None
+        # Whether this pairing window already reset the adapter (see reset_adapter).
+        self._reset_this_window = False
         # Set when the adapter vanishes (dongle reset/unplug) or bluetoothd
         # restarts: our agent and adapter settings are gone, so the service
         # exits and systemd restarts it once the adapter is back.
@@ -371,12 +375,19 @@ class BluetoothManager:
 
     async def open_pairing(self, duration: float = 120.0) -> None:
         loop = asyncio.get_running_loop()
+        was_open = self._pairing_deadline is not None
         self._pairing_deadline = loop.time() + duration
         if self._pairing_close is not None:
             self._pairing_close.cancel()
         self._pairing_close = loop.call_later(
             duration, lambda: asyncio.ensure_future(self.close_pairing())
         )
+        if not was_open:
+            self.pairing_notice = None
+            self._reset_this_window = False
+            if not any(props.get("Connected") for props in self._devices.values()):
+                # Nothing to interrupt: start from a freshly set up controller.
+                await self.reset_adapter()
         await self._set_adapter("Pairable", Variant("b", True))
         await self._set_adapter("Discoverable", Variant("b", True))
         logger.info("Bluetooth pairing window open for %.0fs", duration)
@@ -583,6 +594,42 @@ class BluetoothManager:
     async def disconnect_device(self, address: str) -> None:
         await dbus.call(self._bus, BLUEZ, self._path_for(address), DEVICE, "Disconnect")
 
+    async def reset_adapter(self) -> None:
+        """Power the adapter off and on, so the kernel sets it up again.
+
+        Some USB dongles (seen on a Barrot one) forget their controller
+        settings: Secure Simple Pairing, Secure Connections, their name. The
+        kernel still believes they are set and never writes them again, so
+        phones see a nameless device and pair the legacy way, with a PIN and
+        a weak key they later reject. Powering on writes all of it again.
+        Drops every connection, so only when that's acceptable.
+        """
+        self._reset_this_window = self._pairing_deadline is not None
+        logger.info("Resetting Bluetooth adapter %s", self._adapter_path)
+        await self._set_adapter("Powered", Variant("b", False))
+        await self._set_adapter("Powered", Variant("b", True))
+        visible = self._pairing_deadline is not None or self.pin_pairing
+        await self._set_adapter("Pairable", Variant("b", visible))
+        await self._set_adapter("Discoverable", Variant("b", visible))
+
+    def refuse_legacy_pairing(self, device: str) -> None:
+        """A phone asked for a PIN although ToothSpin has none: SSP got lost."""
+        if self._reset_this_window:
+            self.pairing_notice = (
+                "The phone wanted a PIN, which means the Bluetooth adapter can't do "
+                "secure pairing. Unplug and replug the adapter, then try again."
+            )
+            logger.warning("Refused PIN pairing from %s again after a reset", device)
+        else:
+            self.pairing_notice = (
+                "The phone asked for a PIN, so the Bluetooth adapter was reset. "
+                "Cancel the PIN prompt on the phone, then connect to it again."
+            )
+            logger.warning("Refused PIN pairing from %s: adapter lost Secure Simple "
+                           "Pairing, resetting it", device)
+            asyncio.ensure_future(self.reset_adapter())
+        self._on_change()
+
     def _path_for(self, address: str) -> str:
         for path, props in self._devices.items():
             if props.get("Address", "").upper() == address.upper():
@@ -614,6 +661,7 @@ class BluetoothManager:
                     self._failures.pop(address, None)
                 if changed.get("Paired"):
                     self._repairing.pop(address, None)
+                    self.pairing_notice = None
                     asyncio.ensure_future(self._on_paired(msg.path))
                 if changed.get("Connected") is False:
                     self._connect_allowed.discard(msg.path)
@@ -743,6 +791,12 @@ class _Agent(ServiceInterface):
             logger.info("Answering PIN request from %s", device)
             return self._manager.pin
         self._require_window(device)
+        if self._manager.owns(device):
+            # Phones only ask for a PIN in legacy pairing, which they get
+            # when the adapter has lost Secure Simple Pairing (see
+            # reset_adapter). Its key is weak and gets rejected later.
+            self._manager.refuse_legacy_pairing(device)
+            raise DBusError("org.bluez.Error.Rejected", "Adapter reset, pair again")
         return "0000"
 
     @method()

@@ -95,6 +95,7 @@ def create_app(
                     "address": bluetooth.address,
                     "pairing_remaining": None if remaining is None else round(remaining),
                     "pin_pairing": bluetooth.pin_pairing,
+                    "pairing_notice": bluetooth.pairing_notice,
                 },
                 "devices": [device_state(d) for d in bluetooth.devices()],
                 "speakers": None
