@@ -413,7 +413,10 @@ def test_media_control(monkeypatch) -> None:
          "The phone offers no music over Bluetooth right now", False),
         (("org.bluez.Error.NotReady", "Resource Not Ready"),
          "ToothSpin's Bluetooth adapter is off", False),
-        (("org.bluez.Error.Failed", "something new"), "Connecting failed: something new", False),
+        # The Pixel later, keys still out of step (bluetoothd: Function not implemented).
+        (("org.bluez.Error.Failed", "br-connection-unknown"),
+         "Unknown Bluetooth error; pairing again may help", False),
+        (("org.bluez.Error.Failed", "something new"), "Unknown error (something new)", False),
     ],
 )
 def test_connect_failures_in_plain_words(error: tuple[str, str], reason: str, key_rejected: bool) -> None:
@@ -423,6 +426,7 @@ def test_connect_failures_in_plain_words(error: tuple[str, str], reason: str, ke
 
     failure = connect_failure(DBusError(*error))
     assert (failure.reason, failure.key_rejected) == (reason, key_rejected)
+    assert failure.repair_helps == (key_rejected or "pairing again" in reason)
 
 
 def test_connect_timeout_in_plain_words() -> None:

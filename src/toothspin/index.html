@@ -315,7 +315,10 @@ function renderAudio(d) {
       ? " after pressing <b>Pair again</b>" : ""}. Its Sendspin input and settings stay.</div>`;
   if (!d.connected && d.failure) return `<div><span class="dot bad"></span>Not connected: ${esc(d.failure.reason)}${d.failure.key_rejected
       ? `<div class="muted">The phone and ToothSpin no longer share a pairing key. On the phone, forget
-         “${esc(state.bluetooth.name)}”, then press <b>Re-pair Bluetooth</b> and pair again; its Sendspin input and settings stay.</div>` : ""}</div>`;
+         “${esc(state.bluetooth.name)}”, then press <b>Re-pair Bluetooth</b> and pair again; its Sendspin input and settings stay.</div>`
+      : d.failure.repair_helps
+      ? `<div class="muted">If it keeps failing: on the phone, forget “${esc(state.bluetooth.name)}”, then press
+         <b>Re-pair Bluetooth</b> and pair again; its Sendspin input and settings stay.</div>` : ""}</div>`;
   if (!d.connected) return `<div class="muted">Not connected</div>`;
   if (!d.audio) return `<div class="muted">Connected, not playing</div>`;
   const np = d.audio.now_playing, ss = d.sendspin;
@@ -753,7 +756,7 @@ function render() {
                ${pending.has(`disconnect|${d.address}`) ? "disabled" : ""}>${pending.has(`disconnect|${d.address}`) ? "Disconnecting…" : "Disconnect"}</button>`
           : `<button class="primary" data-addr="${esc(d.address)}" data-action="connect"
                ${pending.has(d.address) || pending.has(`settle|${d.address}`) ? "disabled" : ""}>${pending.has(d.address) ? "Connecting…" : "Connect"}</button>`}
-        ${d.failure && d.failure.key_rejected && !d.connected && !d.repairing
+        ${d.failure && d.failure.repair_helps && !d.connected && !d.repairing
           ? `<button data-addr="${esc(d.address)}" data-action="repair"
                ${pending.has(`repair|${d.address}`) ? "disabled" : ""}>Re-pair Bluetooth</button>` : ""}
         <button class="danger" data-addr="${esc(d.address)}" data-action="remove">${confirmRemove === d.address ? "Really remove?" : "Remove"}</button>

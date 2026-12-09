@@ -66,6 +66,8 @@ class ConnectFailure:
     # The phone rejected our pairing key (it forgot ToothSpin, or the keys
     # got out of step): only pairing it again helps.
     key_rejected: bool = False
+    # Pairing again is worth a try: offered as "Re-pair Bluetooth".
+    repair_helps: bool = False
 
 
 # BlueZ's reasons for a failed connect: its ``br-connection-*`` codes
@@ -74,7 +76,7 @@ _FAILURES: tuple[tuple[tuple[str, ...], ConnectFailure], ...] = (
     (
         ("key-missing", "authentication", "permission denied", "invalid exchange",
          "pin or key missing"),
-        ConnectFailure("The phone rejected the pairing key", key_rejected=True),
+        ConnectFailure("The phone rejected the pairing key", key_rejected=True, repair_helps=True),
     ),
     (
         ("not-powered", "not ready"),
@@ -107,7 +109,11 @@ def connect_failure(err: BaseException) -> ConnectFailure:
     for needles, failure in _FAILURES:
         if any(needle in text for needle in needles):
             return failure
-    return ConnectFailure(f"Connecting failed: {err}" if str(err) else "Connecting failed")
+    if "br-connection-unknown" in text:
+        # BlueZ's name for kernel/HCI errors it doesn't map, like a Pixel
+        # answering "Function not implemented" with keys out of step.
+        return ConnectFailure("Unknown Bluetooth error; pairing again may help", repair_helps=True)
+    return ConnectFailure(f"Unknown error ({err})" if str(err) else "Unknown error")
 
 
 @dataclass(frozen=True, slots=True)
