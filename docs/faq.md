@@ -211,6 +211,12 @@ With Music Assistant, the dropdown and switches need the
 
 No. ToothSpin only receives music, no calls.
 
+On Home Assistant, its own audio service offers calls on every Bluetooth
+adapter, ToothSpin's included. ToothSpin turns those down, so some phones
+say they can't connect even though the music plays. To stop that, turn off
+**Phone calls** for ToothSpin in the phone's Bluetooth settings (the gear
+next to it).
+
 ## Trouble
 
 ### ToothSpin says something is wrong {#setup-problems}
