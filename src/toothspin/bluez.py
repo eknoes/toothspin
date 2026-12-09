@@ -59,10 +59,66 @@ _POSITION_AT = "_position_at"
 
 
 @dataclass(frozen=True, slots=True)
+class ConnectFailure:
+    """Why connecting a phone failed, in words for the web UI."""
+
+    reason: str
+    # The phone rejected our pairing key (it forgot ToothSpin, or the keys
+    # got out of step): only pairing it again helps.
+    key_rejected: bool = False
+
+
+# BlueZ's reasons for a failed connect: its ``br-connection-*`` codes
+# (src/error.h), its error names, or the errno text it passes on. First match wins.
+_FAILURES: tuple[tuple[tuple[str, ...], ConnectFailure], ...] = (
+    (
+        ("key-missing", "authentication", "permission denied", "invalid exchange",
+         "pin or key missing"),
+        ConnectFailure("The phone rejected the pairing key", key_rejected=True),
+    ),
+    (
+        ("not-powered", "not ready"),
+        ConnectFailure("ToothSpin's Bluetooth adapter is off"),
+    ),
+    (
+        ("page-timeout", "host is down", "timeout", "timed out", "no route to host"),
+        ConnectFailure("Phone out of range or its Bluetooth is off"),
+    ),
+    (
+        ("refused", "aborted-by-remote", "connection reset", "rejected"),
+        ConnectFailure("The phone refused the connection"),
+    ),
+    (
+        ("profile-unavailable", "sdp-search", "not-supported", "not supported"),
+        ConnectFailure("The phone offers no music over Bluetooth right now"),
+    ),
+    (
+        ("busy", "concurrent-connection-limit", "in progress"),
+        ConnectFailure("Bluetooth is busy; try again in a moment"),
+    ),
+)
+
+
+def connect_failure(err: BaseException) -> ConnectFailure:
+    """The plain-language reason for a failed connect."""
+    if isinstance(err, TimeoutError):
+        return ConnectFailure("The phone didn't answer; out of range or its Bluetooth is off")
+    text = f"{getattr(err, 'type', '')} {err}".lower()
+    for needles, failure in _FAILURES:
+        if any(needle in text for needle in needles):
+            return failure
+    return ConnectFailure(f"Connecting failed: {err}" if str(err) else "Connecting failed")
+
+
+@dataclass(frozen=True, slots=True)
 class BluetoothDevice:
     address: str
     name: str
     connected: bool
+    # Why the last connect failed, until the phone connects.
+    failure: ConnectFailure | None = None
+    # Unpaired to be paired again, keeping its Sendspin identity (repair_device).
+    repairing: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -129,6 +185,10 @@ class BluetoothManager:
         # Routing check per phone address, and phones being reconnected by it.
         self._routing_tasks: dict[str, asyncio.Task[None]] = {}
         self._reconnecting: set[str] = set()
+        # Why the last connect failed, by phone address, until it connects.
+        self._failures: dict[str, ConnectFailure] = {}
+        # Phones unpaired to pair again (repair_device), address -> name.
+        self._repairing: dict[str, str] = {}
         # Set when the adapter vanishes (dongle reset/unplug) or bluetoothd
         # restarts: our agent and adapter settings are gone, so the service
         # exits and systemd restarts it once the adapter is back.
@@ -212,15 +272,22 @@ class BluetoothManager:
         return max(0.0, self._pairing_deadline - asyncio.get_running_loop().time())
 
     def devices(self) -> list[BluetoothDevice]:
-        """Paired devices, connected ones first."""
+        """Paired devices (and those waiting to pair again), connected ones first."""
         devices = [
             BluetoothDevice(
                 address=props.get("Address", ""),
                 name=props.get("Alias") or props.get("Name") or props.get("Address", ""),
                 connected=bool(props.get("Connected")),
+                failure=self._failures.get(props.get("Address", "").upper()),
             )
             for props in self._devices.values()
             if props.get("Paired")
+        ]
+        paired = {d.address.upper() for d in devices}
+        devices += [
+            BluetoothDevice(address=address, name=name, connected=False, repairing=True)
+            for address, name in self._repairing.items()
+            if address not in paired
         ]
         return sorted(devices, key=lambda d: (not d.connected, d.name.lower()))
 
@@ -331,9 +398,36 @@ class BluetoothManager:
         self._on_change()
 
     async def remove_device(self, address: str) -> None:
-        path = self._path_for(address)
+        address = address.upper()
+        self._failures.pop(address, None)
+        if self._repairing.pop(address, None) is not None:
+            self._on_change()
+        try:
+            path = self._path_for(address)
+        except KeyError:
+            return  # Waited to pair again: already unpaired.
         await dbus.call(self._bus, BLUEZ, self._adapter_path, ADAPTER, "RemoveDevice", "o", [path])
         logger.info("Removed Bluetooth device %s", address)
+
+    async def repair_device(self, address: str, pairing_seconds: float = 120.0) -> None:
+        """Unpair a phone and open the pairing window, to pair it again.
+
+        It stays listed (``repairing``), so its Sendspin source keeps running:
+        pairing again under the same address picks up where it left off.
+        """
+        address = address.upper()
+        path = self._path_for(address)
+        self._repairing[address] = self.device_name(path) or address
+        try:
+            await dbus.call(
+                self._bus, BLUEZ, self._adapter_path, ADAPTER, "RemoveDevice", "o", [path]
+            )
+        except DBusError:
+            self._repairing.pop(address, None)
+            raise
+        self._failures.pop(address, None)
+        logger.info("Unpaired %s to pair it again", self._repairing[address])
+        await self.open_pairing(pairing_seconds)
 
     def reconnecting(self, address: str) -> bool:
         """Being reconnected to move its audio over (see _check_routing)."""
@@ -362,9 +456,15 @@ class BluetoothManager:
                 if err.type != "org.bluez.Error.InProgress":
                     raise
                 await self._wait_connected(path, timeout=30)
-        except (DBusError, TimeoutError):
+        except (DBusError, TimeoutError) as err:
             if not self._devices.get(path, {}).get("Connected"):
                 self._connect_allowed.discard(path)
+                self._failures[address] = connect_failure(err)
+                logger.info(
+                    "Connecting %s failed: %s (%s)",
+                    self.device_name(path), self._failures[address].reason, err or "timed out",
+                )
+                self._on_change()
             raise
         logger.info("Connected %s", self.device_name(path))
         if routing_attempt < len(ROUTING_RECONNECT_GAPS_S):
@@ -498,7 +598,11 @@ class BluetoothManager:
             elif iface == DEVICE and msg.path in self._devices:
                 changed = dbus.unwrap(changed)
                 self._devices[msg.path].update(changed)
+                address = str(self._devices[msg.path].get("Address", "")).upper()
+                if changed.get("Connected"):
+                    self._failures.pop(address, None)
                 if changed.get("Paired"):
+                    self._repairing.pop(address, None)
                     asyncio.ensure_future(self._on_paired(msg.path))
                 if changed.get("Connected") is False:
                     self._connect_allowed.discard(msg.path)
@@ -518,6 +622,8 @@ class BluetoothManager:
             path, ifaces = msg.body
             if DEVICE in ifaces and path.startswith(self._adapter_path + "/"):
                 self._devices[path] = dbus.unwrap(ifaces[DEVICE])
+                if self._devices[path].get("Paired"):
+                    self._repairing.pop(str(self._devices[path].get("Address", "")).upper(), None)
                 self._on_change()
             if PLAYER in ifaces and path.startswith(self._adapter_path + "/"):
                 self._players[path] = _unwrap_player(ifaces[PLAYER])

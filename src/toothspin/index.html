@@ -74,6 +74,7 @@
   .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%;
          background: var(--line); margin-right: 6px; vertical-align: 1px; }
   .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); }
+  .dot.bad { background: var(--danger); }
   .pin { font: 600 40px/1.1 ui-monospace, monospace; letter-spacing: .15em;
          margin: 8px 0; }
   .notice { border-left: 3px solid var(--accent); padding: 8px 12px; margin-top: 12px; }
@@ -309,6 +310,12 @@ function refreshSoon() {
 
 function renderAudio(d) {
   if (d.reconnecting) return `<div><span class="dot warn"></span>The phone plays on its own speaker; reconnecting to move its audio here…</div>`;
+  if (d.repairing) return `<div><span class="dot warn"></span>Waiting to pair again: on the phone, forget
+    “${esc(state.bluetooth.name)}” in its Bluetooth settings, then pair with it again${state.bluetooth.pairing_remaining === null
+      ? " after pressing <b>Pair again</b>" : ""}. Its Sendspin input and settings stay.</div>`;
+  if (!d.connected && d.failure) return `<div><span class="dot bad"></span>Not connected: ${esc(d.failure.reason)}${d.failure.key_rejected
+      ? `<div class="muted">The phone and ToothSpin no longer share a pairing key. On the phone, forget
+         “${esc(state.bluetooth.name)}”, then press <b>Re-pair Bluetooth</b> and pair again; its Sendspin input and settings stay.</div>` : ""}</div>`;
   if (!d.connected) return `<div class="muted">Not connected</div>`;
   if (!d.audio) return `<div class="muted">Connected, not playing</div>`;
   const np = d.audio.now_playing, ss = d.sendspin;
@@ -738,11 +745,17 @@ function render() {
       ${renderSpeakers(d)}
       ${renderSendspin(d)}
       <div class="actions">
-        ${d.connected
+        ${d.repairing
+          ? `<button class="primary" data-addr="${esc(d.address)}" data-action="pair-again"
+               ${bt.pairing_remaining !== null ? "disabled" : ""}>Pair again</button>`
+          : d.connected
           ? `<button data-addr="${esc(d.address)}" data-action="disconnect"
                ${pending.has(`disconnect|${d.address}`) ? "disabled" : ""}>${pending.has(`disconnect|${d.address}`) ? "Disconnecting…" : "Disconnect"}</button>`
           : `<button class="primary" data-addr="${esc(d.address)}" data-action="connect"
                ${pending.has(d.address) || pending.has(`settle|${d.address}`) ? "disabled" : ""}>${pending.has(d.address) ? "Connecting…" : "Connect"}</button>`}
+        ${d.failure && d.failure.key_rejected && !d.connected && !d.repairing
+          ? `<button data-addr="${esc(d.address)}" data-action="repair"
+               ${pending.has(`repair|${d.address}`) ? "disabled" : ""}>Re-pair Bluetooth</button>` : ""}
         <button class="danger" data-addr="${esc(d.address)}" data-action="remove">${confirmRemove === d.address ? "Really remove?" : "Remove"}</button>
       </div>
     </div>`).join("") : `<div class="muted">No phones paired yet.</div>`;
@@ -757,6 +770,14 @@ function render() {
         return;
       }
       confirmRemove = null;
+      if (b.dataset.action === "pair-again") { post("api/bluetooth/pairing", {open: true}); return; }
+      if (b.dataset.action === "repair") {
+        const key = `repair|${b.dataset.addr}`;
+        pending.add(key); render();
+        post(`api/bluetooth/devices/${encodeURIComponent(b.dataset.addr)}/repair`)
+          .then(refresh).finally(() => { pending.delete(key); render(); });
+        return;
+      }
       const url = `api/bluetooth/devices/${encodeURIComponent(b.dataset.addr)}/${b.dataset.action}`;
       if (b.dataset.action === "connect" || b.dataset.action === "disconnect") {
         // Both take a few seconds: say so until the phone's state changed.

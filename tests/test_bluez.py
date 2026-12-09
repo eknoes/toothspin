@@ -393,3 +393,119 @@ def test_media_control(monkeypatch) -> None:
         asyncio.run(manager.media_control("84:0f:4c:90:46:af", "eject"))
     with pytest.raises(KeyError):
         asyncio.run(manager.media_control("00:11:22:33:44:55", "play"))
+
+
+@pytest.mark.parametrize(
+    ("error", "reason", "key_rejected"),
+    [
+        # What the Pixel answered after its pairing key got out of step.
+        (("org.bluez.Error.Failed", "br-connection-key-missing"),
+         "The phone rejected the pairing key", True),
+        (("org.bluez.Error.AuthenticationFailed", "Authentication Failed"),
+         "The phone rejected the pairing key", True),
+        (("org.bluez.Error.Failed", "Permission denied"), "The phone rejected the pairing key", True),
+        (("org.bluez.Error.Failed", "br-connection-page-timeout"),
+         "Phone out of range or its Bluetooth is off", False),
+        (("org.bluez.Error.Failed", "Host is down"),
+         "Phone out of range or its Bluetooth is off", False),
+        (("org.bluez.Error.Failed", "br-connection-refused"), "The phone refused the connection", False),
+        (("org.bluez.Error.Failed", "br-connection-profile-unavailable"),
+         "The phone offers no music over Bluetooth right now", False),
+        (("org.bluez.Error.NotReady", "Resource Not Ready"),
+         "ToothSpin's Bluetooth adapter is off", False),
+        (("org.bluez.Error.Failed", "something new"), "Connecting failed: something new", False),
+    ],
+)
+def test_connect_failures_in_plain_words(error: tuple[str, str], reason: str, key_rejected: bool) -> None:
+    from dbus_fast.errors import DBusError
+
+    from toothspin.bluez import connect_failure
+
+    failure = connect_failure(DBusError(*error))
+    assert (failure.reason, failure.key_rejected) == (reason, key_rejected)
+
+
+def test_connect_timeout_in_plain_words() -> None:
+    from toothspin.bluez import connect_failure
+
+    assert not connect_failure(TimeoutError()).key_rejected
+    assert "didn't answer" in connect_failure(TimeoutError()).reason
+
+
+def test_failed_connect_is_shown_until_the_phone_connects(monkeypatch) -> None:  # noqa: ANN001
+    import asyncio
+
+    from dbus_fast.errors import DBusError
+
+    from toothspin import bluez
+
+    address, device = "34:39:16:5D:41:B9", "/org/bluez/hci0/dev_34_39_16_5D_41_B9"
+    manager = BluetoothManager(bus=None)  # type: ignore[arg-type]
+    manager._devices[device] = {"Address": address, "Paired": True, "Connected": False}
+
+    async def call(*_args):  # noqa: ANN002
+        raise DBusError("org.bluez.Error.Failed", "br-connection-key-missing")
+
+    monkeypatch.setattr(bluez.dbus, "call", call)
+    with pytest.raises(DBusError):
+        asyncio.run(manager.connect_device(address.lower()))
+    (phone,) = manager.devices()
+    assert phone.failure is not None and phone.failure.key_rejected
+
+    manager._on_message(_signal(
+        "PropertiesChanged", "org.freedesktop.DBus.Properties", device, "sa{sv}as",
+        ["org.bluez.Device1", {"Connected": Variant("b", True)}, []],
+    ))
+    (phone,) = manager.devices()
+    assert phone.failure is None
+
+
+def test_repair_keeps_the_phone_listed_until_it_paired_again(monkeypatch) -> None:  # noqa: ANN001
+    import asyncio
+
+    from toothspin import bluez
+
+    address, device = "34:39:16:5D:41:B9", "/org/bluez/hci0/dev_34_39_16_5D_41_B9"
+    calls: list[str] = []
+
+    async def scenario() -> None:
+        manager = BluetoothManager(bus=None)  # type: ignore[arg-type]
+        manager._devices[device] = {"Address": address, "Alias": "Pixel 10", "Paired": True,
+                                    "Connected": False}
+
+        async def call(_bus, _service, _path, _iface, member, *args):  # noqa: ANN001, ANN002
+            calls.append(member)
+            if member == "RemoveDevice":
+                manager._on_message(_signal(
+                    "InterfacesRemoved", "org.freedesktop.DBus.ObjectManager", "/", "oas",
+                    [device, ["org.bluez.Device1"]],
+                ))
+
+        async def set_property(*_args):  # noqa: ANN002
+            pass
+
+        monkeypatch.setattr(bluez.dbus, "call", call)
+        monkeypatch.setattr(bluez.dbus, "set_property", set_property)
+        await manager.repair_device(address.lower(), pairing_seconds=60)
+        assert calls == ["RemoveDevice"]
+        assert manager.pairing_remaining is not None
+        (phone,) = manager.devices()
+        assert (phone.address, phone.name, phone.repairing) == (address, "Pixel 10", True)
+
+        # The phone pairs again: listed as the paired device it is.
+        manager._on_message(_signal(
+            "InterfacesAdded", "org.freedesktop.DBus.ObjectManager", "/", "oa{sa{sv}}",
+            [device, {"org.bluez.Device1": {"Address": Variant("s", address),
+                                            "Paired": Variant("b", False)}}],
+        ))
+        assert manager.devices()[0].repairing
+        manager._on_message(_signal(
+            "PropertiesChanged", "org.freedesktop.DBus.Properties", device, "sa{sv}as",
+            ["org.bluez.Device1", {"Paired": Variant("b", True)}, []],
+        ))
+        (phone,) = manager.devices()
+        assert not phone.repairing
+        await manager.close_pairing()
+
+    monkeypatch.setattr(bluez, "CONNECT_AFTER_PAIRING_S", 0)
+    asyncio.run(scenario())

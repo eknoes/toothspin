@@ -19,7 +19,7 @@ from aiohttp import web
 from dbus_fast.errors import DBusError
 
 from . import build_info, ha, ma, setup_check, speakers
-from .bluez import BluetoothManager
+from .bluez import BluetoothManager, connect_failure
 from .ha import INGRESS_PROXY_IP
 from .backend import BackendError, PlayerBackend
 from .receivers import Receivers
@@ -134,6 +134,9 @@ def create_app(
             if action == "remove":
                 await bluetooth.remove_device(address)
                 await receivers.forget(address)
+            elif action == "repair":
+                # Only the Bluetooth bond: the Sendspin identity stays.
+                await bluetooth.repair_device(address, pairing_seconds)
             elif action == "connect":
                 await bluetooth.connect_device(address)
             elif action == "disconnect":
@@ -143,9 +146,12 @@ def create_app(
         except KeyError:
             raise web.HTTPNotFound from None
         except (DBusError, TimeoutError) as err:
-            return web.json_response(
-                {"ok": False, "error": f"{action.title()} failed: {err or 'timed out'}"}, status=502
+            error = (
+                f"Connect failed: {connect_failure(err).reason}"
+                if action == "connect"
+                else f"{action.title()} failed: {err or 'timed out'}"
             )
+            return web.json_response({"ok": False, "error": error}, status=502)
         return web.json_response({"ok": True})
 
     async def post_media(request: web.Request) -> web.Response:

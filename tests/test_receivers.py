@@ -112,3 +112,34 @@ def test_hidden_speakers_are_kept_per_phone(tmp_path: Path, monkeypatch) -> None
         await again.close()
 
     asyncio.run(scenario())
+
+
+def test_repairing_keeps_the_phones_source(tmp_path: Path, monkeypatch) -> None:
+    async def idle(source, capture, extra=None) -> None:
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(receivers_module, "_run", idle)
+
+    async def scenario() -> None:
+        bluetooth = FakeBluetooth()
+        receivers = Receivers(
+            bluetooth, tmp_path, "ws://127.0.0.1:1/sendspin", AudioCodec.PCM,  # type: ignore[arg-type]
+            "{device} (Bluetooth)", "sendspin-bt",
+        )
+        bluetooth.paired = [_device("AA:AA:AA:AA:AA:AA", "Pixel")]
+        await receivers.sync()
+        pixel = receivers.get("AA:AA:AA:AA:AA:AA")
+
+        # Unpaired to pair again: still listed, so its source keeps running.
+        bluetooth.paired = [BluetoothDevice("AA:AA:AA:AA:AA:AA", "Pixel", False, repairing=True)]
+        await receivers.sync()
+        assert receivers.get("AA:AA:AA:AA:AA:AA") is pixel
+        # Paired again under the same address: the same source and identity.
+        bluetooth.paired = [_device("AA:AA:AA:AA:AA:AA", "Pixel")]
+        await receivers.sync()
+        assert receivers.get("AA:AA:AA:AA:AA:AA") is pixel
+        assert (tmp_path / "devices" / "AA_AA_AA_AA_AA_AA" / "identity.json").exists()
+
+        await receivers.close()
+
+    asyncio.run(scenario())
