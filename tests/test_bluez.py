@@ -443,19 +443,29 @@ def test_failed_connect_is_shown_until_the_phone_connects(monkeypatch) -> None: 
     manager = BluetoothManager(bus=None)  # type: ignore[arg-type]
     manager._devices[device] = {"Address": address, "Paired": True, "Connected": False}
 
+    def changed(props: dict) -> None:
+        manager._on_message(_signal(
+            "PropertiesChanged", "org.freedesktop.DBus.Properties", device, "sa{sv}as",
+            ["org.bluez.Device1", {k: Variant("b", v) for k, v in props.items()}, []],
+        ))
+
     async def call(*_args):  # noqa: ANN002
+        # A phone rejecting the key brings the link up before Connect fails.
+        changed({"Connected": True})
         raise DBusError("org.bluez.Error.Failed", "br-connection-key-missing")
 
     monkeypatch.setattr(bluez.dbus, "call", call)
     with pytest.raises(DBusError):
         asyncio.run(manager.connect_device(address.lower()))
     (phone,) = manager.devices()
+    assert phone.failure is None  # hidden while the link is up
+    changed({"Connected": False})
+    (phone,) = manager.devices()
     assert phone.failure is not None and phone.failure.key_rejected
 
-    manager._on_message(_signal(
-        "PropertiesChanged", "org.freedesktop.DBus.Properties", device, "sa{sv}as",
-        ["org.bluez.Device1", {"Connected": Variant("b", True)}, []],
-    ))
+    changed({"Connected": True})
+    changed({"ServicesResolved": True})
+    changed({"Connected": False})
     (phone,) = manager.devices()
     assert phone.failure is None
 

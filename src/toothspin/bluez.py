@@ -278,7 +278,9 @@ class BluetoothManager:
                 address=props.get("Address", ""),
                 name=props.get("Alias") or props.get("Name") or props.get("Address", ""),
                 connected=bool(props.get("Connected")),
-                failure=self._failures.get(props.get("Address", "").upper()),
+                failure=None
+                if props.get("Connected")
+                else self._failures.get(props.get("Address", "").upper()),
             )
             for props in self._devices.values()
             if props.get("Paired")
@@ -459,12 +461,14 @@ class BluetoothManager:
         except (DBusError, TimeoutError) as err:
             if not self._devices.get(path, {}).get("Connected"):
                 self._connect_allowed.discard(path)
-                self._failures[address] = connect_failure(err)
-                logger.info(
-                    "Connecting %s failed: %s (%s)",
-                    self.device_name(path), self._failures[address].reason, err or "timed out",
-                )
-                self._on_change()
+            # Recorded even if the link still looks up: a phone rejecting the
+            # key connects briefly first, and the disconnect arrives later.
+            self._failures[address] = connect_failure(err)
+            logger.info(
+                "Connecting %s failed: %s (%s)",
+                self.device_name(path), self._failures[address].reason, err or "timed out",
+            )
+            self._on_change()
             raise
         logger.info("Connected %s", self.device_name(path))
         if routing_attempt < len(ROUTING_RECONNECT_GAPS_S):
@@ -599,7 +603,8 @@ class BluetoothManager:
                 changed = dbus.unwrap(changed)
                 self._devices[msg.path].update(changed)
                 address = str(self._devices[msg.path].get("Address", "")).upper()
-                if changed.get("Connected"):
+                # Not on Connected: a link with a rejected key comes up briefly.
+                if changed.get("ServicesResolved"):
                     self._failures.pop(address, None)
                 if changed.get("Paired"):
                     self._repairing.pop(address, None)
