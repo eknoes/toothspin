@@ -18,10 +18,15 @@ build_host=${2:-}
 ssh=${SSH:-ssh}
 ha() { $ssh -p 22222 "$ha_host" "$@"; }
 
-slug=$(ha "docker ps --format '{{.Names}}'" | sed -n 's/^app_\(.*_toothspin\)$/\1/p' | head -1)
+slug=$(ha "docker ps --format '{{.Names}}'" | sed -n 's/^app_\(.*_toothspin\(_standalone\)\{0,1\}\)$/\1/p' | head -1)
 [ -n "$slug" ] || { echo "ToothSpin isn't running on $ha_host" >&2; exit 1; }
 tag=$(ha "docker inspect app_$slug --format '{{.Config.Image}}'")
 commit=$(git rev-parse --short HEAD)$(git diff --quiet HEAD -- src deploy Containerfile pyproject.toml || echo -dirty)
+# The standalone App's image: ToothSpin's own Sendspin server (as in ci.yml).
+case $slug in
+    *_standalone) build_args="--build-arg EXTRAS=server --build-arg MODE=standalone" ;;
+    *) build_args="" ;;
+esac
 echo "Building $commit as $tag for $slug"
 
 tree=$(mktemp -d)
@@ -32,12 +37,13 @@ git ls-files -co --exclude-standard -z -- Containerfile pyproject.toml src deplo
 
 if [ -n "$build_host" ]; then
     $ssh "$build_host" 'rm -rf ~/toothspin-dev && mkdir ~/toothspin-dev'
-    $ssh "$build_host" "tar xf - -C ~/toothspin-dev && cd ~/toothspin-dev && podman build -q -t $tag --label dev.toothspin.commit=$commit --build-arg GIT_COMMIT=$commit . >/dev/null && podman save $tag" < "$tree/src.tar" \
+    $ssh "$build_host" "tar xf - -C ~/toothspin-dev && cd ~/toothspin-dev && podman build -q -t $tag --label dev.toothspin.commit=$commit --build-arg GIT_COMMIT=$commit $build_args . >/dev/null && podman save $tag" < "$tree/src.tar" \
         | ha 'docker load -q'
 else
     mkdir "$tree/ctx" && tar xf "$tree/src.tar" -C "$tree/ctx"
     engine=$(command -v podman || command -v docker)
-    "$engine" build -q -t "$tag" --label "dev.toothspin.commit=$commit" --build-arg "GIT_COMMIT=$commit" "$tree/ctx" >/dev/null
+    # shellcheck disable=SC2086 # build_args: several words
+    "$engine" build -q -t "$tag" --label "dev.toothspin.commit=$commit" --build-arg "GIT_COMMIT=$commit" $build_args -f "$tree/ctx/Containerfile" "$tree/ctx" >/dev/null
     "$engine" save "$tag" | ha 'docker load -q'
 fi
 
