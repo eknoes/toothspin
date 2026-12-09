@@ -13,7 +13,11 @@ from aiohttp import web
 from aiohttp.test_utils import TestServer
 from aiosendspin.models.types import SignalState
 from aiosendspin.noise.keys import Identity, generate_psk, psk_id_for
-from aiosendspin.noise.trust_store import InMemoryServerPairingStore, PairingPsk
+from aiosendspin.noise.trust_store import (
+    InMemoryServerPairingStore,
+    PairingPsk,
+    StagedPairingPsk,
+)
 from aiosendspin.server.roles.source.events import (
     SourceSignalChangedEvent,
     SourceStreamStartedEvent,
@@ -69,7 +73,9 @@ async def _scenario(tmp_path: Path) -> None:
     psk = generate_psk()
     pairing = PairingPsk(psk_id=psk_id_for(psk), psk=psk)
     await source._store.set_pairing_psk(pairing)  # noqa: SLF001
-    await server_store.stage_pairing_psk(source.client.identity.peer_id, pairing)
+    await server_store.stage_pairing_psk(
+        source.client.identity.peer_id, StagedPairingPsk(pairing.psk_id, psk)
+    )
 
     events: list[Any] = []
     run_task = asyncio.create_task(source.run())

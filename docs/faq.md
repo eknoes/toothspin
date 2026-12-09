@@ -68,7 +68,8 @@ configuration.
 
 ### Which Music Assistant versions work? {#ma-versions}
 
-2.10.7 or newer, including the 2.11 betas from mid-October 2026 on.
+2.10.14 or newer. The 2.11 betas ship changing Sendspin versions; if one
+doesn't match, ToothSpin says so too.
 With an older version, ToothSpin says so in **Finish setup**.
 
 ### Does it work without Music Assistant? {#without-music-assistant}

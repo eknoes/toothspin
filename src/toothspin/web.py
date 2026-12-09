@@ -556,7 +556,7 @@ def _setup_state(
             "not_found": (
                 "Music Assistant not found",
                 "ToothSpin couldn't find Music Assistant on the network.",
-                ["Make sure Music Assistant (2.10.7 or newer) is installed and running.",
+                ["Make sure Music Assistant (2.10.14 or newer) is installed and running.",
                  "If it runs elsewhere, set **Music Assistant URL** in [ToothSpin's "
                  "configuration](ha:app-config), e.g. `http://192.168.1.10:8095`."],
             ),

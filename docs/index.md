@@ -28,7 +28,7 @@ Under the hood it's a Bluetooth A2DP sink that streams to Music Assistant as
 a [Sendspin](https://github.com/Sendspin/spec) source (or, Standalone, straight
 to the speakers). You don't need a Music
 Assistant fork or a custom provider: it uses the `sendspin_source` provider
-that ships with Music Assistant 2.10.7.
+that ships with Music Assistant 2.10.7 and later.
 
 ## What works
 
@@ -69,7 +69,7 @@ that ships with Music Assistant 2.10.7.
 
 ## What you need
 
-- Music Assistant 2.10.7 or newer (not for ToothSpin Standalone).
+- Music Assistant 2.10.14 or newer (not for ToothSpin Standalone).
 - A Bluetooth adapter, ideally a USB dongle just for ToothSpin.
 - Home Assistant (ToothSpin installs as an App), or a Linux host with
   `bluetoothd` and Docker or Podman.

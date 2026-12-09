@@ -20,9 +20,9 @@ from .backend import BackendError
 logger = logging.getLogger(__name__)
 
 POLL_S = 2.0
-# 2.10.7 moved to aiosendspin 10, which ToothSpin uses; a 10.x client can't
-# talk to the 9.1.1 server of older releases.
-MIN_VERSION = (2, 10, 7)
+# 2.10.14 moved to aiosendspin 11, which ToothSpin uses; an 11.x client lacks
+# the source@v1_support a 10.x server requires, and 10.x can't talk to 9.x.
+MIN_VERSION = (2, 10, 14)
 
 
 class MusicAssistantError(BackendError):

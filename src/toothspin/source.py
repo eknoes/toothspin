@@ -16,7 +16,6 @@ from aiohttp import ClientError
 from aiosendspin.client import PairingSupport, SendspinClient
 from aiosendspin.models.core import DeviceInfo
 from aiosendspin.models.player import SupportedAudioFormat
-from aiosendspin.models.source import ClientHelloSourceFeatures, ClientHelloSourceSupport
 from aiosendspin.models.types import AudioCodec, GoodbyeReason, Roles, SignalState
 from aiosendspin.noise import (
     FileClientPairingStore,
@@ -131,9 +130,6 @@ class SendspinSource:
             )
             if self._pin_pairing
             else None,
-            source_support=ClientHelloSourceSupport(
-                features=ClientHelloSourceFeatures(line_sense=True)
-            ),
         )
         self._client.add_server_command_listener(self._on_command)
         await self._refresh_paired()
@@ -288,8 +284,13 @@ class SendspinSource:
             try:
                 await self._capture.feed(pcm, timestamp_us)
             except RuntimeError as err:
-                logger.warning("Dropping capture stream: %s", err)
+                # The server ended the stream, e.g. by dropping the playback
+                # activity, after which the client ignores its stop command.
+                # Either way it's a stop until the server starts us again.
+                logger.info("Capture stream ended: %s", err)
                 self._capture = None
+                self._start_requested = False
+                self._stopped_at = time.monotonic()
 
     async def _start_capture(self, fmt: PcmFormat) -> None:
         if self._capture is not None:

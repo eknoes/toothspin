@@ -235,16 +235,16 @@ there's only pairing), or the standalone server's speakers and groups.
 ## Versions
 
 `source@v1` is young and still changing. ToothSpin pins `aiosendspin` to the
-version the stable Music Assistant ships: 10.2.1, as in 2.10.9 (2.10.7 has
-10.2.0, which works the same). ToothSpin 0.6.0 uses 10.3.0, which speaks the
-same Sendspin as 10.2.1 as a client; only the Standalone server side changes.
+version the stable Music Assistant ships: 11.0.0, as in 2.10.14 and 2.10.15.
 
-- **Older Music Assistant:** up to 2.10.6 it ships aiosendspin 9.1.1, and
-  an aiosendspin 10 client can't talk to a 9.1.1 server. ToothSpin reads
+- **Older Music Assistant:** 2.10.7 to 2.10.13 ship aiosendspin 10.2.0 or
+  10.2.1, whose server requires the source support an 11.0 client no longer
+  sends; up to 2.10.6 it's 9.1.1. ToothSpin reads
   Music Assistant's version (from its API, or without a token from `/info`
-  or its mDNS announcement) and asks for an update below 2.10.7. If the
+  or its mDNS announcement) and asks for an update below 2.10.14. If the
   version is unknown or newer, but the two still speak different versions
   of Sendspin, the web UI asks to update Music Assistant or ToothSpin.
-  ToothSpin 0.4.0 is the last release for 2.10.2 to 2.10.6.
-- **Music Assistant 2.11** (beta as of October 2026) ships aiosendspin
-  10.2.1 too, so the same build covers it.
+  ToothSpin 0.4.0 is the last release for 2.10.2 to 2.10.6, and 0.7.1 the
+  last for 2.10.7 to 2.10.13.
+- **Music Assistant 2.11** (release candidates as of December 2026) moves
+  ahead: 2.11.0rc5 ships aiosendspin 13.0.0. Check again when it's stable.
