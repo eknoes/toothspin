@@ -22,6 +22,11 @@ def _player(pid, *, playing=None, synced_to=None, members=(), can=(), available=
     }
 
 
+def test_sendspin_audio_source_uri() -> None:
+    assert PIXEL == "sendspin://audio_source/pixel"
+    assert speakers([_player("living", playing="sendspin://track/other")])[0].playing_uri is None
+
+
 def test_lists_available_output_players_only() -> None:
     players = [
         _player("buero"),

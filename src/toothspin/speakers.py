@@ -17,7 +17,7 @@ from typing import Any
 
 from .backend import BackendError, PlayerBackend
 
-SOURCE_URI = "sendspin_source://audio_source/{client_id}"
+SOURCE_PREFIX = "sendspin://audio_source/"
 # MA applies commands asynchronously; e.g. playing on a speaker that still
 # counts as synced to a group plays on the group leader instead. So after
 # each command, wait (up to this long) until MA's state reflects it.
@@ -33,7 +33,7 @@ SETTLE_POLL_S = 0.25
 
 
 def source_uri(client_id: str) -> str:
-    return SOURCE_URI.format(client_id=client_id)
+    return SOURCE_PREFIX + client_id
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,9 +66,7 @@ def speakers(
         if not p.get("available") or p.get("type") not in ("player", "group"):
             continue
         active = p.get("active_source") or ""
-        playing = p.get("playback_state") not in (None, "idle") and active.startswith(
-            "sendspin_source://"
-        )
+        playing = p.get("playback_state") not in (None, "idle") and active.startswith(SOURCE_PREFIX)
         result.append(
             Speaker(
                 player_id=p["player_id"],

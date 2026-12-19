@@ -73,9 +73,8 @@ replaces the test build.
 
 - **aiosendspin follows Music Assistant.** `source@v1` is young and still
   changing. Keep `aiosendspin` pinned to the version the supported Music
-  Assistant ships (`aiosendspin[server]==` in its `requirements_all.txt`;
-  11.0.0 for 2.10.14 and 2.10.15): an 11.x client can't talk to a 10.x server, so a newer
-  client breaks against an older server. Bump both together.
+  Assistant ships. Check the Sendspin provider's `manifest.json` in the
+  server release (14.0.0 in Music Assistant 2.11.0 and 2.11.1).
 - **One self-contained image** for Docker, Podman and the Home Assistant
   App. Nothing on the host beyond `bluetoothd`.
 - **The App's web UI sits behind ingress:** relative URLs only, and the

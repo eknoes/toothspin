@@ -11,7 +11,7 @@
         "server_name": "Music Assistant", "paired": true, "requested": true, "streaming": true, "signal": true,
         "pairing_window_open": false, "pairing_requested": false, "pin": null
       },
-      "source_uri": "sendspin_source://audio_source/demo-pixel"
+      "source_uri": "sendspin://audio_source/demo-pixel"
     },
     {
       "address": "AA:BB:CC:00:00:02", "name": "iPhone", "paired": true, "trusted": false, "connected": false,
@@ -21,17 +21,17 @@
         "server_name": "Music Assistant", "paired": false, "requested": false, "streaming": false, "signal": false,
         "pairing_window_open": true, "pairing_requested": false, "pin": "482913"
       },
-      "source_uri": "sendspin_source://audio_source/demo-iphone"
+      "source_uri": "sendspin://audio_source/demo-iphone"
     }
   ],
   "speakers": {
     "connected": true,
     "list": [
       {"player_id": "kitchen", "name": "Kitchen", "can_group_with": ["living", "office"],
-       "playing_uri": "sendspin_source://audio_source/demo-pixel", "synced_to": null, "members": ["living"],
+       "playing_uri": "sendspin://audio_source/demo-pixel", "synced_to": null, "members": ["living"],
        "volume": 35, "muted": false, "has_volume": true, "has_mute": true},
       {"player_id": "living", "name": "Living room", "can_group_with": ["kitchen", "office"],
-       "playing_uri": "sendspin_source://audio_source/demo-pixel", "synced_to": "kitchen", "members": [],
+       "playing_uri": "sendspin://audio_source/demo-pixel", "synced_to": "kitchen", "members": [],
        "volume": 28, "muted": false, "has_volume": true, "has_mute": true},
       {"player_id": "office", "name": "Office", "can_group_with": ["kitchen", "living"],
        "playing_uri": null, "synced_to": null, "members": [],

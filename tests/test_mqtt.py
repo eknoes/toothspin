@@ -14,7 +14,7 @@ from toothspin.mqtt import OFF, SEVERAL, Broker, Command, Phone, broker_from_url
 
 NODE = "toothspin_001122334455"
 BASE = f"toothspin/{NODE}"
-PHONE = Phone("AA:BB:CC:00:00:01", "Pixel", "sendspin_source://audio_source/pixel")
+PHONE = Phone("AA:BB:CC:00:00:01", "Pixel", "sendspin://audio_source/pixel")
 A = "aabbcc000001"
 
 
@@ -82,7 +82,7 @@ def test_hidden_and_same_named_speakers() -> None:
     phone = Phone(PHONE.address, PHONE.name, PHONE.uri, frozenset({"hidden", "hidden_playing"}))
     entities = build(NODE, [phone], speaker_list(
         player("a", "Echo"), player("b", "Echo"), player("hidden"),
-        player("hidden_playing", "Loud", playing="sendspin_source://audio_source/pixel"),
+        player("hidden_playing", "Loud", playing="sendspin://audio_source/pixel"),
     ), True, False)
     options = config(entities, "select", f"{A}_speaker")["options"]
     assert options == [OFF, "Echo", "Echo (2)", "Loud"]
@@ -207,7 +207,7 @@ def broker():  # noqa: ANN201
 
 @pytest.mark.timeout(20)
 def test_against_a_broker(broker) -> None:  # noqa: ANN001
-    uri = "sendspin_source://audio_source/pixel"
+    uri = "sendspin://audio_source/pixel"
     bluetooth, receivers, backend = fakes([player("kitchen", playing=uri), player("bath")])
     router = FakeRouter()
     bridge = mqtt.MqttBridge(broker, bluetooth, receivers, backend, router, 120)

@@ -103,7 +103,7 @@ class SendspinSource:
         self._capture: SourceCapture | None = None
         self._format = CAPTURE_FORMAT
         self._signal = False
-        self._sent_signal: tuple[object, bool] | None = None
+        self._sent_signal: bool | None = None
         self._pin: str | None = None
         self._pairing_requested = False
         self._incompatible = False
@@ -205,7 +205,6 @@ class SendspinSource:
         async with self._lock:
             self._start_requested = False
             await self._stop_capture()
-        self._sent_signal = None
 
     # --- streaming ---
 
@@ -334,28 +333,21 @@ class SendspinSource:
         self._signal = present
 
     async def _signal_loop(self) -> None:
-        """Report signal presence on change and once per (re)connection.
-
-        Only paired connections accept source state, so failures are expected
-        until pairing completes and simply retried.
-        """
+        """aiosendspin retains the latest signal and reports it on reconnect."""
         while True:
             await asyncio.sleep(1.0)
             await self._refresh_paired()
-            connection = self.client._admitted_connection  # noqa: SLF001
-            if connection is None:
-                continue
-            state = (connection, self._signal)
+            state = self._signal
             if state == self._sent_signal:
                 continue
             try:
-                await connection.send_source_signal(
-                    SignalState.PRESENT if self._signal else SignalState.ABSENT
+                await self.client.set_source_signal(
+                    SignalState.PRESENT if state else SignalState.ABSENT
                 )
             except (RuntimeError, ConnectionError):
                 continue
             self._sent_signal = state
-            logger.info("Reported signal %s", "present" if self._signal else "absent")
+            logger.info("Reported signal %s", "present" if state else "absent")
 
     # --- pairing ---
 

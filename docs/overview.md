@@ -13,13 +13,13 @@ Phone (A2DP source)
   ─Bluetooth─> hci0 ─> bluetoothd (host)
   ─D-Bus─>     PipeWire bluez5, A2DP sink (container)
   ─pw-record, 48 kHz s16─> capture ─> aiosendspin SourceCapture
-  ─Sendspin source@v1 over WebSocket─> Music Assistant sendspin_source
+  ─Sendspin source@v1 over WebSocket─> Music Assistant Sendspin provider
                                   (or ToothSpin's own server, Standalone)
 ```
 
 Sendspin's [source role](https://github.com/Sendspin/spec/issues/105) lets
 clients capture audio locally and stream it to a server. Music Assistant's
-`sendspin_source` provider turns every paired source into a Live Input, and
+built-in Sendspin provider turns every paired source into a Live Input, and
 [aiosendspin](https://github.com/Sendspin/aiosendspin) does the encoding and
 streaming. ToothSpin is the capture side: an A2DP sink.
 
@@ -234,17 +234,10 @@ there's only pairing), or the standalone server's speakers and groups.
 
 ## Versions
 
-`source@v1` is young and still changing. ToothSpin pins `aiosendspin` to the
-version the stable Music Assistant ships: 11.0.0, as in 2.10.14 and 2.10.15.
+ToothSpin requires Music Assistant 2.11 or later. The built-in Sendspin
+provider exposes each paired input as `sendspin://audio_source/<client_id>`.
+ToothSpin uses `aiosendspin` 14.0.0, matching Music Assistant 2.11.0 and 2.11.1.
 
-- **Older Music Assistant:** 2.10.7 to 2.10.13 ship aiosendspin 10.2.0 or
-  10.2.1, whose server requires the source support an 11.0 client no longer
-  sends; up to 2.10.6 it's 9.1.1. ToothSpin reads
-  Music Assistant's version (from its API, or without a token from `/info`
-  or its mDNS announcement) and asks for an update below 2.10.14. If the
-  version is unknown or newer, but the two still speak different versions
-  of Sendspin, the web UI asks to update Music Assistant or ToothSpin.
-  ToothSpin 0.4.0 is the last release for 2.10.2 to 2.10.6, and 0.7.1 the
-  last for 2.10.7 to 2.10.13.
-- **Music Assistant 2.11** (release candidates as of December 2026) moves
-  ahead: 2.11.0rc5 ships aiosendspin 13.0.0. Check again when it's stable.
+ToothSpin reads the Music Assistant version from its API or, without a
+token, from `/info` or mDNS. The web UI prompts you to update older versions.
+ToothSpin Standalone runs its own Sendspin server.

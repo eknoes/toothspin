@@ -70,7 +70,7 @@ Not working yet:
 > Bug reports and feature requests are welcome!
 
 You need a Bluetooth adapter, ideally a USB dongle just for ToothSpin, and
-Music Assistant **2.10.14 or newer**, unless you take ToothSpin Standalone (see
+Music Assistant **2.11 or newer**, unless you take ToothSpin Standalone (see
 below). If you want to know how it's built, see the
 [technical overview](https://eknoes.github.io/toothspin/overview.html).
 
@@ -88,7 +88,7 @@ ToothSpin comes in two variants:
 |---|---|---|
 | Speakers | Everything Music Assistant plays on: Sendspin, AirPlay, Chromecast, Squeezebox, Home Assistant media players | Sendspin only, and only those that play for servers they aren't paired with (e.g. ESPHome's) |
 | What plays | The phones, plus everything else in Music Assistant (streaming services, radio, your library) | Only the phones |
-| Setup | Music Assistant 2.10.14 or newer; each phone pairs with it once (by itself, with an API token) | Nothing to pair besides Bluetooth |
+| Setup | Music Assistant 2.11 or newer; each phone pairs with it once (by itself, with an API token) | Nothing to pair besides Bluetooth |
 | Title and cover on the speakers | Not yet: Sendspin can't send them for an input. ToothSpin's web UI shows them | Title, artist, album and cover on speakers with a display |
 
 ## Install

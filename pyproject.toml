@@ -10,10 +10,9 @@ license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
-    # MA 2.10.15 ships aiosendspin[server]==11.0.0; MA 2.10.9 had 10.2.1. A
-    # 10.x+ client can't talk to the 9.1.1 server of MA 2.10.6 and older.
+    # Match the Sendspin provider in Music Assistant 2.11.0 and 2.11.1.
     # The default PCM codec needs no extras; FLAC/Opus need the "codecs" extra.
-    "aiosendspin==11.0.0",
+    "aiosendspin==14.0.0",
     "dbus-fast==5.2.0",
     # Home Assistant's entities (MQTT discovery).
     "aiomqtt==2.5.1",
@@ -26,11 +25,11 @@ Issues = "https://github.com/eknoes/toothspin/issues"
 Changelog = "https://github.com/eknoes/toothspin/releases"
 
 [project.optional-dependencies]
-codecs = ["aiosendspin[source]==11.0.0"]
+codecs = ["aiosendspin[source]==14.0.0"]
 # Standalone mode, ToothSpin's own Sendspin server (PyAV, numpy, Pillow: big).
-server = ["aiosendspin[server]==11.0.0"]
+server = ["aiosendspin[server]==14.0.0"]
 test = [
-  "pytest>=8", "pytest-timeout>=2", "aiosendspin[server]==11.0.0", "numpy>=1.26", "ruff==0.17.7",
+  "pytest>=8", "pytest-timeout>=2", "aiosendspin[server]==14.0.0", "numpy>=1.26", "ruff==0.17.7",
 ]
 
 [project.scripts]

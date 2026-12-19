@@ -40,6 +40,7 @@ from PIL import Image, UnidentifiedImageError
 from .backend import BackendError
 from .rooms import Room, RoomStore
 from .source import _load_identity
+from .speakers import SOURCE_PREFIX
 
 if TYPE_CHECKING:
     from aiosendspin.server import AudioFormat, PushStream, SendspinClient, SendspinGroup
@@ -50,7 +51,6 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-SOURCE_PREFIX = "sendspin_source://audio_source/"
 # Speakers connected to another server (e.g. Music Assistant) only switch over
 # when asked to play; wait this long for them.
 CLAIM_TIMEOUT_S = 10.0
@@ -717,8 +717,8 @@ class ToothSpinServer:
         if client.is_paired or not info.unpaired_access.enabled:
             return
         assert self._server is not None and self._store is not None
-        if await self._store.trusted_unpaired(client.client_id) is None:
-            await self._server.trust_unpaired(client.client_id)
+        if await self._store.unpaired_approval(client.client_id) is None:
+            await self._server.approve_unpaired(client.client_id)
             logger.info("Trusting speaker %s for unpaired playback", client.name)
 
     def _on_client_event(self, client: SendspinClient, event: object) -> None:

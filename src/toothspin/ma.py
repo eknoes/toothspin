@@ -20,9 +20,8 @@ from .backend import BackendError
 logger = logging.getLogger(__name__)
 
 POLL_S = 2.0
-# 2.10.14 moved to aiosendspin 11, which ToothSpin uses; an 11.x client lacks
-# the source@v1_support a 10.x server requires, and 10.x can't talk to 9.x.
-MIN_VERSION = (2, 10, 14)
+# From 2.11 the built-in Sendspin provider owns the audio source URIs.
+MIN_VERSION = (2, 11, 0)
 
 
 class MusicAssistantError(BackendError):

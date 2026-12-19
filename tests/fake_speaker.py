@@ -17,7 +17,7 @@ from aiohttp import web
 from aiosendspin.client import SendspinClient
 from aiosendspin.client.listener import ClientListener
 from aiosendspin.models.player import ClientHelloPlayerSupport, SupportedAudioFormat
-from aiosendspin.models.artwork import ArtworkChannel
+from aiosendspin.models.artwork import ArtworkChannel, ArtworkStatePayload
 from aiosendspin.models.types import (
     ArtworkSource, AudioCodec, PictureFormat, PlayerCommand, Roles,
 )
@@ -60,10 +60,10 @@ class FakeSpeaker:
             roles=[Roles.PLAYER]
             + ([Roles.METADATA] if self.show_metadata else [])
             + ([Roles.ARTWORK] if self.show_artwork else []),
-            artwork_channels=[
+            artwork_state=ArtworkStatePayload(channels=[
                 ArtworkChannel(source=ArtworkSource.ALBUM, format=PictureFormat.JPEG,
                                width=100, height=100)
-            ] if self.show_artwork else None,
+            ]) if self.show_artwork else None,
             pairing_store=store,
             player_support=ClientHelloPlayerSupport(
                 supported_formats=[
