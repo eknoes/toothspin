@@ -222,6 +222,24 @@ play line-in on**: Music Assistant then starts it when the phone plays.
 **Remove** on a phone's card also forgets its Music Assistant pairing, and
 with `MA_TOKEN` removes its input there too.
 
+### Troubleshooting “Connected, not playing”
+
+Set `log_level` to `debug` in the Home Assistant App configuration or
+`LOG_LEVEL=DEBUG` in the container environment. Restart ToothSpin, reconnect
+the device and play music for 30 seconds. Save the logs from startup through
+playback, then restore the previous log level.
+
+Look for the device's Bluetooth address (BlueZ paths use underscores).
+The `Bluetooth device` lines show resolved services and UUIDs. Check whether
+an `A2DP transport` appears and reaches `active`. The `PipeWire Bluetooth nodes`
+lines show capture candidates and why other Bluetooth nodes were ignored.
+`Capturing` means ToothSpin selected a node. `First PCM chunk` confirms it
+received data, and `First signal` means the audio exceeded −60 dBFS.
+
+Before sharing logs, remove credentials and personal information. Replace
+device names and addresses consistently so the same device can be followed
+across the logs.
+
 ## Design decisions
 
 **Can I stop phones from connecting by themselves?** By default, phones

@@ -605,3 +605,35 @@ def test_repair_keeps_the_phone_listed_until_it_paired_again(monkeypatch) -> Non
 
     monkeypatch.setattr(bluez, "CONNECT_AFTER_PAIRING_S", 0)
     asyncio.run(scenario())
+
+
+def test_debug_transport_lifecycle(caplog) -> None:
+    from toothspin import bluez, dbus
+
+    caplog.set_level("DEBUG", logger=bluez.__name__)
+    manager = BluetoothManager(bus=None)  # type: ignore[arg-type]
+    device = PLAYER_PATH.split("/avrcp")[0]
+    path = device + "/sep1/fd0"
+    manager._on_message(_signal(
+        "InterfacesAdded", dbus.OBJECT_MANAGER, "/", "oa{sa{sv}}",
+        [device, {bluez.DEVICE: {"Connected": Variant("b", True),
+                                 "UUIDs": Variant("as", [bluez.AUDIO_SOURCE_UUID])}}],
+    ))
+    assert "connected=True" in caplog.text
+    assert bluez.AUDIO_SOURCE_UUID in caplog.text
+    manager._on_message(_signal(
+        "InterfacesAdded", dbus.OBJECT_MANAGER, "/", "oa{sa{sv}}",
+        [path, {bluez.TRANSPORT: {"State": Variant("s", "idle"), "Codec": Variant("y", 0)}}],
+    ))
+    for key, value in [("State", Variant("s", "active")), ("Volume", Variant("q", 80))]:
+        manager._on_message(_signal(
+            "PropertiesChanged", dbus.PROPERTIES, path, "sa{sv}as",
+            [bluez.TRANSPORT, {key: value}, []],
+        ))
+    manager._on_message(_signal(
+        "InterfacesRemoved", dbus.OBJECT_MANAGER, "/", "oas", [path, [bluez.TRANSPORT]],
+    ))
+    assert f"added {path} state=idle codec_id=0" in caplog.text
+    assert f"changed {path} state=active codec_id=0" in caplog.text
+    assert caplog.text.count("transport changed") == 1
+    assert f"transport removed {path}" in caplog.text

@@ -54,6 +54,7 @@ class Capture:
     ) -> None:
         self._source = source
         self._now_us = now_us
+        self._address = address
         self._find_source = partial(find_source, address)
         self._record = record
         self._changed = asyncio.Event()
@@ -66,13 +67,18 @@ class Capture:
         self._changed.set()
 
     async def run(self) -> None:
+        waiting = False
         signal_task = asyncio.create_task(self._signal_loop())
         try:
             while True:
                 found = await self._find_source()
                 if found is None:
+                    if not waiting:
+                        logger.debug("Waiting for PipeWire capture node for %s", self._address)
+                        waiting = True
                     await self._wait_change()
                     continue
+                waiting = False
                 capture = asyncio.create_task(self._capture(found))
                 while not capture.done():
                     await asyncio.wait({capture}, timeout=POLL_S)
@@ -103,10 +109,13 @@ class Capture:
         logger.info("Capturing %s (%s)", found.description, found.codec)
         self.active = found
         next_ts: int | None = None
+        heard_signal = False
         late = _LateAudio(found.description, self._now_us())
         try:
             async for chunk in self._record(found, frames):
                 now = self._now_us()
+                if next_ts is None:
+                    logger.debug("First PCM chunk from %s", found.node_name)
                 late.arrived(now)
                 arrived = now - chunk_us
                 # Bluetooth delivers in bursts; keep a steady timeline and only
@@ -118,6 +127,9 @@ class Capture:
                 else:
                     next_ts += (arrived - next_ts) // 64
                 if _dbfs(chunk) > SIGNAL_THRESHOLD_DBFS:
+                    if not heard_signal:
+                        logger.debug("First signal above %s dBFS from %s", SIGNAL_THRESHOLD_DBFS, found.node_name)
+                        heard_signal = True
                     self._last_loud_us = now
                 await self._source.push(chunk, fmt, next_ts)
                 next_ts += chunk_us

@@ -150,3 +150,19 @@ def test_summary_after_the_session(caplog) -> None:
     caplog.clear()
     _run([1_000_000 + i * CHUNK_US for i in range(20)])
     assert "Pixel played for 0 min without Bluetooth gaps" in caplog.text
+
+
+def test_debug_capture_distinguishes_silence_from_signal(caplog) -> None:
+    caplog.set_level("DEBUG", logger="toothspin.capture")
+    _run([100_000, 120_000])
+    assert caplog.text.count("First PCM chunk") == 1
+    assert "First signal" not in caplog.text
+
+    async def record(found: Source, frames: int):
+        for _ in range(3):
+            yield b"\x00\x40" * frames * 2
+
+    capture = Capture(PHONE.address, FakeSource(), lambda: 0, record=record)  # type: ignore[arg-type]
+    asyncio.run(capture._capture(PHONE))
+    assert caplog.text.count("First PCM chunk") == 2
+    assert caplog.text.count("First signal") == 1

@@ -153,6 +153,21 @@ class NowPlaying:
     """The track's cover, to fetch over cover art (see ``covers``); only while a session is open."""
 
 
+def _log_device(path: str, props: dict[str, Any]) -> None:
+    logger.debug(
+        "Bluetooth device %s connected=%s paired=%s services_resolved=%s UUIDs=%s",
+        path, props.get("Connected"), props.get("Paired"), props.get("ServicesResolved"),
+        props.get("UUIDs", []),
+    )
+
+
+def _log_transport(event: str, path: str, props: dict[str, Any]) -> None:
+    logger.debug(
+        "A2DP transport %s %s state=%s codec_id=%s UUID=%s",
+        event, path, props.get("State"), props.get("Codec"), props.get("UUID"),
+    )
+
+
 class BluetoothManager:
     def __init__(
         self,
@@ -258,6 +273,11 @@ class BluetoothManager:
             for path, ifaces in objects.items()
             if TRANSPORT in ifaces and path.startswith(self._adapter_path + "/")
         }
+        for path, props in self._devices.items():
+            if props.get("Connected"):
+                _log_device(path, props)
+        for path, props in self._transports.items():
+            _log_transport("existing", path, props)
         self._players = {
             path: _unwrap_player(ifaces[PLAYER])
             for path, ifaces in objects.items()
@@ -655,6 +675,8 @@ class BluetoothManager:
             elif iface == DEVICE and msg.path in self._devices:
                 changed = dbus.unwrap(changed)
                 self._devices[msg.path].update(changed)
+                if changed.keys() & {"Connected", "Paired", "ServicesResolved", "UUIDs"}:
+                    _log_device(msg.path, self._devices[msg.path])
                 address = str(self._devices[msg.path].get("Address", "")).upper()
                 # Not on Connected: a link with a rejected key comes up briefly.
                 if changed.get("ServicesResolved"):
@@ -676,11 +698,15 @@ class BluetoothManager:
                 # A phone starting its stream (capture picks it up at once) or
                 # changing its volume.
                 self._transports[msg.path].update(dbus.unwrap(changed))
+                if changed.keys() & {"State", "Codec", "UUID"}:
+                    _log_transport("changed", msg.path, self._transports[msg.path])
                 self._on_change()
         elif msg.member == "InterfacesAdded" and msg.interface == dbus.OBJECT_MANAGER:
             path, ifaces = msg.body
             if DEVICE in ifaces and path.startswith(self._adapter_path + "/"):
                 self._devices[path] = dbus.unwrap(ifaces[DEVICE])
+                if self._devices[path].get("Connected"):
+                    _log_device(path, self._devices[path])
                 if self._devices[path].get("Paired"):
                     self._repairing.pop(str(self._devices[path].get("Address", "")).upper(), None)
                 self._on_change()
@@ -688,6 +714,7 @@ class BluetoothManager:
                 self._players[path] = _unwrap_player(ifaces[PLAYER])
             if TRANSPORT in ifaces and path.startswith(self._adapter_path + "/"):
                 self._transports[path] = dbus.unwrap(ifaces[TRANSPORT])
+                _log_transport("added", path, self._transports[path])
                 self._on_change()
         elif msg.member == "InterfacesRemoved" and msg.interface == dbus.OBJECT_MANAGER:
             path, ifaces = msg.body
@@ -699,6 +726,7 @@ class BluetoothManager:
             if PLAYER in ifaces:
                 self._players.pop(path, None)
             if TRANSPORT in ifaces and self._transports.pop(path, None) is not None:
+                logger.debug("A2DP transport removed %s", path)
                 self._on_change()
 
     async def _on_paired(self, path: str) -> None:

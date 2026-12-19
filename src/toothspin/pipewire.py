@@ -60,6 +60,41 @@ def parse_sources(dump: list[dict]) -> list[Source]:
     return sources
 
 
+# Every receiver polls the same graph. Log one snapshot per change across all
+# receivers, even during burst polling, without retaining the full pw-dump.
+_last_nodes: list[str] | None = None
+
+
+def _log_nodes(dump: list[dict]) -> None:
+    global _last_nodes
+    nodes = []
+    for obj in dump:
+        if not obj.get("type", "").endswith(":Node"):
+            continue
+        info = obj.get("info") or {}
+        props = info.get("props") or {}
+        name = props.get("node.name", "")
+        if not (str(name).startswith("bluez") or props.get("device.api") == "bluez5"
+                or any(key.startswith("api.bluez5.") for key in props)):
+            continue
+        media = props.get("media.class")
+        address = props.get("api.bluez5.address")
+        if media != "Audio/Source":
+            result = "ignored (wrong media class)"
+        elif address is None:
+            result = "ignored (missing address)"
+        else:
+            result = "capture candidate"
+        nodes.append(
+            f"{name!r} class={media!r} address={address!r} codec={props.get('api.bluez5.codec')!r} "
+            f"state={info.get('state')!r} {result}"
+        )
+    nodes.sort()
+    if nodes != _last_nodes:
+        logger.debug("PipeWire Bluetooth nodes: %s", "; ".join(nodes) or "none")
+        _last_nodes = nodes
+
+
 async def find_source(address: str) -> Source | None:
     """The capture node of the phone with this Bluetooth address, if it's streaming."""
     proc = await asyncio.create_subprocess_exec(
@@ -71,7 +106,10 @@ async def find_source(address: str) -> Source | None:
     if proc.returncode != 0:
         logger.warning("pw-dump failed: %s", err.decode(errors="replace").strip())
         return None
-    for source in parse_sources(json.loads(out or b"[]")):
+    dump = json.loads(out or b"[]")
+    if logger.isEnabledFor(logging.DEBUG):
+        _log_nodes(dump)
+    for source in parse_sources(dump):
         if source.address.upper() == address.upper():
             return source
     return None
