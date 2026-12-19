@@ -13,6 +13,7 @@
 - **web:** Offer Re-pair on BlueZ's unknown connect error too
 - **bluez:** Reset an adapter that lost Secure Simple Pairing
 - **ma:** Require Music Assistant 2.11 or later for Sendspin live inputs (#32)
+- **speakers:** Show Music Assistant stereo pairs and multichannel speakers as playback targets (#36)
 
 ### Image and dependencies
 

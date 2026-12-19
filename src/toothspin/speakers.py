@@ -63,7 +63,7 @@ def speakers(
     emulated_mutes = emulated_mutes or {}
     result = []
     for p in players:
-        if not p.get("available") or p.get("type") not in ("player", "group"):
+        if not p.get("available") or p.get("type") not in ("player", "group", "multi_channel", "stereo_pair"):
             continue
         active = p.get("active_source") or ""
         playing = p.get("playback_state") not in (None, "idle") and active.startswith(SOURCE_PREFIX)

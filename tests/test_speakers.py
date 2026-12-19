@@ -39,6 +39,21 @@ def test_lists_available_output_players_only() -> None:
     assert listed[1].playing_uri == PIXEL
 
 
+@pytest.mark.parametrize("kind", ["multi_channel", "stereo_pair"])
+def test_stereo_pair_is_one_playback_target(kind: str) -> None:
+    pair = _player("sonos", type_=kind)
+    pair["static_group_members"] = ["left", "right"]
+    players = [pair, _player("offline", type_=kind, available=False)]
+    assert [s.player_id for s in speakers(players)] == ["sonos"]
+    assert plan(players, PIXEL, "sonos", on=True) == [
+        ("player_queues/play_media", {"queue_id": "sonos", "media": PIXEL})
+    ]
+    pair.update(playback_state="playing", active_source=PIXEL)
+    assert plan(players, PIXEL, "sonos", on=False) == [
+        ("players/cmd/stop", {"player_id": "sonos"})
+    ]
+
+
 def test_first_speaker_starts_the_input() -> None:
     assert plan([_player("buero")], PIXEL, "buero", on=True) == [
         ("player_queues/play_media", {"queue_id": "buero", "media": PIXEL})
