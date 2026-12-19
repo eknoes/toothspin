@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.8.0 (2026-12-19)
+
+### Features
+
+- **web:** Say why a phone didn't connect, and re-pair it on a rejected key
+- **debug:** Trace Bluetooth audio from connection to first signal (#37)
+
+### Fixes
+
+- **bluez:** Keep a rejected key's failure despite the brief connect
+- **web:** Offer Re-pair on BlueZ's unknown connect error too
+- **bluez:** Reset an adapter that lost Secure Simple Pairing
+- **ma:** Require Music Assistant 2.11 or later for Sendspin live inputs (#32)
+
+### Image and dependencies
+
+- **deps:** Bump pinned GitHub Actions
+- **deps:** Alpine 3.25
+- **deps-dev:** Bump Ruff to 0.17.7
+- **deps:** Bump CodeQL actions to 4.39.7
+
+### Documentation
+
+- **faq:** Turn off phone calls on the phone for the connect warning
+
 ## 0.7.1 (2026-11-24)
 
 ### Features
