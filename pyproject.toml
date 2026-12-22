@@ -29,7 +29,7 @@ codecs = ["aiosendspin[source]==14.0.0"]
 # Standalone mode, ToothSpin's own Sendspin server (PyAV, numpy, Pillow: big).
 server = ["aiosendspin[server]==14.0.0"]
 test = [
-  "pytest>=8", "pytest-timeout>=2", "aiosendspin[server]==14.0.0", "numpy>=1.26", "ruff==0.17.7",
+  "pytest>=8", "pytest-timeout>=2", "aiosendspin[server]==14.0.0", "numpy>=1.26", "ruff==0.17.8",
 ]
 
 [project.scripts]
